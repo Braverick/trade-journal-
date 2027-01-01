@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Account {
+  id             String       @id @default(cuid())
+  name           String
+  broker         String?
+  currency       String       @default("USD")
+  isPropFirm     Boolean      @default(false)
+  initialBalance Float        @default(0)
+  executions     Execution[]
+  roundTrips     RoundTrip[]
+  propAccount    PropFirmAccount?
+  createdAt      DateTime     @default(now())
+}
+
+model Execution {
+  id         String   @id @default(cuid())
+  accountId  String
+  account    Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  symbol     String
+  side       Side
+  quantity   Float
+  price      Float
+  commission Float    @default(0)
+  executedAt DateTime
+  externalId String?
+  notes      String?
+  createdAt  DateTime @default(now())
+  @@unique([accountId, externalId])
+  @@index([accountId, symbol, executedAt])
+  @@index([executedAt])
+}
+
+model RoundTrip {
+  id         String     @id @default(cuid())
+  accountId  String
+  account    Account    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  symbol     String
+  direction  Direction
+  entryTime  DateTime
+  exitTime   DateTime?
+  entryPrice Float
+  exitPrice  Float?
+  quantity   Float
+  grossPnl   Float?
+  netPnl     Float?
+  rMultiple  Float?
+  mae        Float?
+  mfe        Float?
+  strategy   String?
+  notes      String?
+  @@index([accountId, symbol, exitTime])
+  @@index([exitTime])
+}
+
+model JournalEntry {
+  id        String   @id @default(cuid())
+  date      DateTime @unique
+  title     String
+  content   String
+  mood      String?
+  tags      String   @default("[]")
+  imagePaths String   @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PropFirmAccount {
+  id             String       @id @default(cuid())
+  accountId      String       @unique
+  account        Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  firmName       String
+  phase          Phase        @default(EVALUATION)
+  initialBalance Float
+  profitTarget   Float
+  maxDrawdown    Float
+  dailyDrawdown  Float?
+  drawdownType   DrawdownType @default(STATIC)
+  evaluationCost Float?
+  payouts        Payout[]
+}
+
+model Payout {
+  id             String          @id @default(cuid())
+  propAccountId  String
+  propAccount    PropFirmAccount @relation(fields: [propAccountId], references: [id], onDelete: Cascade)
+  amount         Float
+  paidAt         DateTime
+  profitSplit    Float
+}
+
+enum Side {
+  BUY
+  SELL
+}
+
+enum Direction {
+  LONG
+  SHORT
+}
+
+enum Phase {
+  EVALUATION
+  VERIFICATION
+  FUNDED
+}
+
+enum DrawdownType {
+  STATIC
+  TRAILING_EOD
+  TRAILING_INTRADAY
+  LOCKED
+}

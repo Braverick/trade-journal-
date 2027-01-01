@@ -1,0 +1,1 @@
+ALTER TABLE "JournalEntry" ADD COLUMN "imagePaths" TEXT NOT NULL DEFAULT '[]';
