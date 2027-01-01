@@ -1,51 +1,29 @@
-import { Suspense } from "react";
-import { io } from "next/cache";
-import { cookies } from "next/headers";
+name: Next.js build
 
-import { AppShell } from "@/components/app-shell";
-import { db } from "@/lib/db";
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
 
-export const instant = false;
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <Suspense fallback={<div className="min-h-screen" />}>
-      <DashboardContent>{children}</DashboardContent>
-    </Suspense>
-  );
-}
+    steps:
+      - uses: actions/checkout@v4
 
-async function DashboardContent({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  await io();
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
 
-  const accounts = await db.account.findMany({
-    orderBy: { createdAt: "asc" },
-  });
-  const cookieStore = await cookies();
-  const selectedId = cookieStore.get("ledger-account")?.value;
-  const activeAccountId =
-    accounts.find((account) => account.id === selectedId)?.id ??
-    accounts[0]?.id ??
-    "";
+      - name: Install dependencies
+        run: npm ci
 
-  return (
-    <AppShell
-      accounts={accounts.map(({ id, name, currency }) => ({
-        id,
-        name,
-        currency,
-      }))}
-      activeAccountId={activeAccountId}
-    >
-      {children}
-    </AppShell>
-  );
-}
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Build
+        run: npm run build
